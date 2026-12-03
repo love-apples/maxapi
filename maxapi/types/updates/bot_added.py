@@ -14,9 +14,8 @@ class BotAdded(BaseUpdate):
 
     Attributes:
         chat_id: Идентификатор чата, куда добавлен бот.
-        user: Пользователь, который добавил бота. С 10.12.2026
-            MAX API перестаёт передавать это поле, поэтому оно
-            может быть ``None``.
+        user: Пользователь, который добавил бота. MAX API может
+            не передавать это поле.
         is_channel: Указывает, был ли бот добавлен в канал или нет
     """
 
@@ -29,5 +28,5 @@ class BotAdded(BaseUpdate):
         bot: Bot | None  # pyright: ignore[reportGeneralTypeIssues]
 
     def get_ids(self) -> tuple[int | None, int | None]:
-        user_id = self.user.user_id if self.user else None
+        user_id = self.user.user_id if self.user is not None else None
         return self.chat_id, user_id
