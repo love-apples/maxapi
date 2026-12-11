@@ -189,7 +189,8 @@ async def test_error_handler_filters_kwargs_by_signature(
         raise ValueError("boom")
 
     @dispatcher.errors(ValueError, ExtraDataFilter())
-    async def _error_handler(event: ErrorEvent, allowed: str):
+    async def _error_handler(update: ErrorEvent, allowed: str):
+        assert update.update is fixture_message_created
         caught.append(allowed)
 
     _setup(dispatcher, bot)

@@ -1650,13 +1650,14 @@ class TestCallHandlerWithKwargs:
                 return {"answer": 42}
 
         @dispatcher.message_created(DataFilter())
-        async def _h(event: MessageCreated, answer: int):
-            received["answer"] = answer
+        async def _h(context: MessageCreated, *, answer: int):
+            received.update(event=context, answer=answer)
 
         _setup_for_handle(dispatcher, bot)
         await dispatcher.handle(fixture_message_created)
 
-        assert received.get("answer") == 42
+        assert received["event"] is fixture_message_created
+        assert received["answer"] == 42
 
     async def test_handler_receives_kwargs_from_middleware(
         self, dispatcher, bot, fixture_message_created
@@ -1696,21 +1697,20 @@ class TestCallHandlerWithKwargs:
         received: dict = {}
 
         async def _func(event, known_arg: str):
-            received["known"] = known_arg
+            received.update(event=event, known=known_arg)
 
         handler = Handler(
             func_event=_func,
             update_type=UpdateType.MESSAGE_CREATED,
         )
-        handler.func_args = frozenset({"event", "known_arg"})
 
         await dispatcher.call_handler(
             handler=handler,
             event_object="evt",
-            data={"known_arg": "ok", "junk": "ignored"},
+            data={"event": "collision", "known_arg": "ok", "junk": "ignored"},
         )
 
-        assert received == {"known": "ok"}
+        assert received == {"event": "evt", "known": "ok"}
 
 
 # ===========================================================================

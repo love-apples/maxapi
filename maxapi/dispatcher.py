@@ -120,6 +120,21 @@ def _get_filter_kwarg_spec(filter_cls: Any) -> _FilterKwargSpec:
     return event_arg_name, frozenset(allowed_kwargs)
 
 
+def _handler_keyword_names(func: Callable[..., Any]) -> frozenset[str]:
+    """Оставляет kwargs, не занятые позиционным аргументом события."""
+    params = iter(inspect.signature(func).parameters.values())
+    next(params, None)
+    return frozenset(
+        param.name
+        for param in params
+        if param.kind
+        in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        )
+    )
+
+
 class Dispatcher(BotMixin):
     """
     Основной класс для обработки событий бота.
@@ -683,9 +698,7 @@ class Dispatcher(BotMixin):
                 handlers_count += 1
                 extract_commands(handler, bot)
 
-                handler.func_args = frozenset(
-                    inspect.signature(handler.func_event).parameters,
-                )
+                handler.func_args = _handler_keyword_names(handler.func_event)
 
                 all_inner = (
                     global_inner_mw
@@ -705,8 +718,8 @@ class Dispatcher(BotMixin):
             router.handlers_by_type = handlers_index
 
             for error_handler in router.error_handlers:
-                error_handler.func_args = frozenset(
-                    inspect.signature(error_handler.func_event).parameters,
+                error_handler.func_args = _handler_keyword_names(
+                    error_handler.func_event
                 )
 
         self._cached_router_entries = self._build_dispatch_entries()
@@ -839,6 +852,7 @@ class Dispatcher(BotMixin):
         Перед вызовом фильтрует ``data``, оставляя только те ключи,
         которые handler реально принимает (по ``handler.func_args`` или
         параметрам, полученным через :func:`inspect.signature`).
+        Аргумент события уже передан позиционно.
         В отличие от ``get_annotations``, ``signature`` не включает
         ``"return"`` и не требует eval строковых аннотаций — безопасен
         при ``from __future__ import annotations``. Несовместимые ключи
@@ -853,9 +867,9 @@ class Dispatcher(BotMixin):
             None
         """
         if data:
-            func_args = handler.func_args or frozenset(
-                inspect.signature(handler.func_event).parameters,
-            )
+            func_args = handler.func_args
+            if func_args is None:
+                func_args = _handler_keyword_names(handler.func_event)
             kwargs = {k: v for k, v in data.items() if k in func_args}
             if kwargs:
                 await handler.func_event(event_object, **kwargs)
@@ -878,9 +892,9 @@ class Dispatcher(BotMixin):
             data: Данные, накопленные фильтрами.
         """
         if data:
-            func_args = handler.func_args or frozenset(
-                inspect.signature(handler.func_event).parameters,
-            )
+            func_args = handler.func_args
+            if func_args is None:
+                func_args = _handler_keyword_names(handler.func_event)
             kwargs = {k: v for k, v in data.items() if k in func_args}
             if kwargs:
                 await handler.func_event(event_object, **kwargs)
