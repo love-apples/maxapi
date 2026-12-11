@@ -560,12 +560,13 @@ class BaseConnection(BotMixin):
                 matches = puremagic.magic_string(
                     buffer[:4096], filename=filename
                 )
-                if matches and matches[0].mime_type:
-                    mime_type = matches[0].mime_type
-                    if not Path(filename).suffix:
-                        filename += mimetypes.guess_extension(mime_type) or ""
             except (OSError, ValueError, AttributeError, PureError):
-                pass
+                matches = []
+
+            if matches and matches[0].mime_type:
+                mime_type = matches[0].mime_type
+                if not Path(filename).suffix:
+                    filename += mimetypes.guess_extension(mime_type) or ""
 
         form = FormData(quote_fields=False)
         form.add_field(
