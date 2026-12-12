@@ -121,9 +121,10 @@ def _get_filter_kwarg_spec(filter_cls: Any) -> _FilterKwargSpec:
 
 
 def _handler_keyword_names(func: Callable[..., Any]) -> frozenset[str]:
-    """Оставляет kwargs, не занятые позиционным аргументом события."""
+    """Возвращает имена параметров для kwargs без аргумента события."""
     params = iter(inspect.signature(func).parameters.values())
     next(params, None)
+    # Обработчики получают только явно объявленные параметры.
     return frozenset(
         param.name
         for param in params
