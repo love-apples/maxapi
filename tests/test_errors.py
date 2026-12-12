@@ -198,6 +198,31 @@ async def test_error_handler_filters_kwargs_by_signature(
     assert caught == ["yes"]
 
 
+async def test_error_handler_excludes_custom_event_argument(
+    dispatcher, bot, fixture_message_created
+):
+    """В error handler передаются только объявленные kwargs."""
+    caught: list[str] = []
+
+    class ExtraDataFilter(BaseFilter):
+        async def __call__(self, event: ErrorEvent) -> dict[str, str]:
+            return {"allowed": "yes", "ignored": "no"}
+
+    @dispatcher.message_created()
+    async def _handler(event: MessageCreated):
+        raise ValueError("boom")
+
+    @dispatcher.errors(ValueError, ExtraDataFilter())
+    async def _error_handler(update: ErrorEvent, allowed: str):
+        assert update.update is fixture_message_created
+        caught.append(allowed)
+
+    _setup(dispatcher, bot)
+    await dispatcher.handle(fixture_message_created)
+
+    assert caught == ["yes"]
+
+
 async def test_error_handlers_support_magic_miss_and_catch_all(
     dispatcher, bot, fixture_message_created
 ):

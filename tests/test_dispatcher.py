@@ -1658,6 +1658,28 @@ class TestCallHandlerWithKwargs:
 
         assert received.get("answer") == 42
 
+    async def test_handler_with_custom_event_and_keyword_only_argument(
+        self, dispatcher, bot, fixture_message_created
+    ):
+        """BaseFilter возвращает dict → handler получает kwargs."""
+        from maxapi.filters.filter import BaseFilter
+
+        received: dict = {}
+
+        class DataFilter(BaseFilter):
+            async def __call__(self, event):
+                return {"answer": 42}
+
+        @dispatcher.message_created(DataFilter())
+        async def _h(context: MessageCreated, *, answer: int):
+            received.update(event=context, answer=answer)
+
+        _setup_for_handle(dispatcher, bot)
+        await dispatcher.handle(fixture_message_created)
+
+        assert received["event"] is fixture_message_created
+        assert received["answer"] == 42
+
     async def test_handler_receives_kwargs_from_middleware(
         self, dispatcher, bot, fixture_message_created
     ):
@@ -1711,6 +1733,29 @@ class TestCallHandlerWithKwargs:
         )
 
         assert received == {"known": "ok"}
+
+    async def test_call_handler_excludes_uncached_event_argument(
+        self, dispatcher
+    ):
+        """call_handler не передаёт в func_event ключи, которых нет
+        в его аннотациях/func_args (защита от TypeError)."""
+        received: dict = {}
+
+        async def _func(event, known_arg: str):
+            received.update(event=event, known=known_arg)
+
+        handler = Handler(
+            func_event=_func,
+            update_type=UpdateType.MESSAGE_CREATED,
+        )
+
+        await dispatcher.call_handler(
+            handler=handler,
+            event_object="evt",
+            data={"event": "collision", "known_arg": "ok", "junk": "ignored"},
+        )
+
+        assert received == {"event": "evt", "known": "ok"}
 
 
 # ===========================================================================
