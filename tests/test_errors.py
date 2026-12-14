@@ -1,7 +1,9 @@
 """Тесты обработчиков ошибок Dispatcher/Router."""
 
+import pytest
 from maxapi import ErrorEvent, ExceptionTypeFilter, F
 from maxapi.dispatcher import Dispatcher, Router
+from maxapi.exceptions import HandlerException, MiddlewareException
 from maxapi.filters.filter import BaseFilter
 from maxapi.filters.middleware import BaseMiddleware
 from maxapi.types.updates.message_created import MessageCreated
@@ -338,3 +340,64 @@ def test_public_error_exports():
     """Новые публичные типы доступны из корня пакета."""
     assert ErrorEvent.__name__ == "ErrorEvent"
     assert ExceptionTypeFilter.__name__ == "ExceptionTypeFilter"
+
+
+async def test_propagate_handler_error(
+    dispatcher, bot, fixture_message_created
+):
+    """Внешний вебхук получает обёртку с исходной причиной."""
+    cause = ValueError("boom")
+
+    @dispatcher.message_created()
+    async def _handler(event: MessageCreated):
+        raise cause
+
+    _setup(dispatcher, bot)
+    with pytest.raises(HandlerException) as caught:
+        await dispatcher.handle(fixture_message_created, propagate_errors=True)
+    assert caught.value.cause is cause
+
+
+async def test_propagate_middleware_error(
+    dispatcher, bot, fixture_message_created
+):
+    """Ошибка middleware также доступна вызывающему коду."""
+    dispatcher.register_outer_middleware(FailingMiddleware())
+    _setup(dispatcher, bot)
+    with pytest.raises(MiddlewareException) as caught:
+        await dispatcher.handle(fixture_message_created, propagate_errors=True)
+    assert isinstance(caught.value.cause, RuntimeError)
+
+
+async def test_propagation_respects_errors(
+    dispatcher, bot, fixture_message_created
+):
+    """Обработанная ошибка не передаётся повторно."""
+    seen = []
+
+    @dispatcher.message_created()
+    async def _handler(event: MessageCreated):
+        raise ValueError("boom")
+
+    @dispatcher.errors(ValueError)
+    async def _error(event: ErrorEvent):
+        seen.append(event.exception)
+
+    _setup(dispatcher, bot)
+    await dispatcher.handle(fixture_message_created, propagate_errors=True)
+    assert len(seen) == 1
+
+
+async def test_propagate_state_error(
+    dispatcher, bot, fixture_message_created, monkeypatch
+):
+    """Сбой чтения FSM до входа в middleware передаётся без обёртки."""
+    from maxapi.context import MemoryContext
+
+    async def fail_get_state(self):
+        raise RuntimeError("storage unavailable")
+
+    monkeypatch.setattr(MemoryContext, "get_state", fail_get_state)
+    _setup(dispatcher, bot)
+    with pytest.raises(RuntimeError, match="storage unavailable"):
+        await dispatcher.handle(fixture_message_created, propagate_errors=True)
