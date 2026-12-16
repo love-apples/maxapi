@@ -8,6 +8,8 @@
     или из :mod:`maxapi.methods.types`.
 """
 
+__all__ = ["GettedPin"]
+
 import warnings
 
 from .getted_pinned_message import GettedPin
@@ -19,5 +21,3 @@ warnings.warn(
     DeprecationWarning,
     stacklevel=2,
 )
-
-__all__ = ["GettedPin"]

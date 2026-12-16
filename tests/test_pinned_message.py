@@ -10,8 +10,6 @@ from maxapi.enums.http_method import HTTPMethod
 from maxapi.methods.get_pinned_message import GetPinnedMessage
 from maxapi.methods.types.getted_pinned_message import GettedPin
 
-CHAT_ID = 100
-
 
 def _patched_request(return_value=None):
     return patch.object(
@@ -23,51 +21,59 @@ def _patched_request(return_value=None):
     )
 
 
-async def test_get_pinned_message_requests_chat_pin_endpoint(bot):
-    method = GetPinnedMessage(bot=bot, chat_id=CHAT_ID)
+async def test_get_pinned_message_requests_chat_pin_endpoint(bot, faker):
+    chat_id = faker.random_int(min=1, max=99999)
+    method = GetPinnedMessage(bot=bot, chat_id=chat_id)
 
     with _patched_request(GettedPin(message=None)) as mocked_request:
         result = await method.fetch()
 
     kwargs = mocked_request.call_args.kwargs
     assert kwargs["method"] == HTTPMethod.GET
-    assert kwargs["path"] == f"/chats/{CHAT_ID}/pin"
+    assert kwargs["path"] == f"/chats/{chat_id}/pin"
     assert kwargs["model"] is GettedPin
     assert kwargs["params"] == bot.params
     assert isinstance(result, GettedPin)
     assert result.message is None
 
 
-async def test_get_pinned_message_returns_parsed_message(bot):
+async def test_get_pinned_message_returns_parsed_message(bot, faker):
+    chat_id = faker.random_int(min=1, max=99999)
+    mid = f"mid.{faker.uuid4()}"
     payload = {
         "message": {
             "sender": {
-                "user_id": 1,
-                "first_name": "Тест",
+                "user_id": faker.random_int(min=1, max=10_000),
+                "first_name": faker.first_name(),
                 "is_bot": False,
-                "last_activity_time": 0,
+                "last_activity_time": int(faker.unix_time()),
             },
-            "recipient": {"chat_id": CHAT_ID, "chat_type": "chat"},
-            "timestamp": 1756704000000,
-            "body": {"mid": "mid.pinned", "seq": 1, "text": "закреплено"},
+            "recipient": {"chat_id": chat_id, "chat_type": "chat"},
+            "timestamp": int(faker.unix_time() * 1000),
+            "body": {
+                "mid": mid,
+                "seq": faker.random_int(min=1),
+                "text": faker.sentence(),
+            },
         }
     }
     pinned = GettedPin.model_validate(payload)
 
     with _patched_request(pinned):
-        result = await GetPinnedMessage(bot=bot, chat_id=CHAT_ID).fetch()
+        result = await GetPinnedMessage(bot=bot, chat_id=chat_id).fetch()
 
     assert result.message is not None
-    assert result.message.body.mid == "mid.pinned"
+    assert result.message.body.mid == mid
 
 
-async def test_bot_get_pin_message_delegates_to_method(bot):
+async def test_bot_get_pin_message_delegates_to_method(bot, faker):
+    chat_id = faker.random_int(min=1, max=99999)
     expected = GettedPin(message=None)
 
     with patch.object(
         GetPinnedMessage, "fetch", new=AsyncMock(return_value=expected)
     ) as fetch:
-        result = await bot.get_pin_message(CHAT_ID)
+        result = await bot.get_pin_message(chat_id)
 
     fetch.assert_awaited_once()
     assert result is expected
