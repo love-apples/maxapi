@@ -261,6 +261,18 @@ class Dispatcher(BotMixin):
         self.message_edited = Event(
             update_type=UpdateType.MESSAGE_EDITED, router=self
         )
+        self.scheduled_message_created = Event(
+            update_type=UpdateType.SCHEDULED_MESSAGE_CREATED, router=self
+        )
+        self.scheduled_message_edited = Event(
+            update_type=UpdateType.SCHEDULED_MESSAGE_EDITED, router=self
+        )
+        self.scheduled_message_removed = Event(
+            update_type=UpdateType.SCHEDULED_MESSAGE_REMOVED, router=self
+        )
+        self.scheduled_message_failed = Event(
+            update_type=UpdateType.SCHEDULED_MESSAGE_FAILED, router=self
+        )
         self.message_removed = Event(
             update_type=UpdateType.MESSAGE_REMOVED, router=self
         )

@@ -16,6 +16,7 @@ from maxapi.types.callback import Callback
 from maxapi.types.chats import Chat
 from maxapi.types.comment import CommentMessage, CommentMessageBody
 from maxapi.types.message import Message, MessageBody, Recipient
+from maxapi.types.scheduled_message import ScheduledMessage
 from maxapi.types.updates.bot_added import BotAdded
 from maxapi.types.updates.bot_admin_permissions_changed import (
     BotAdminPermissionsChanged,
@@ -36,6 +37,12 @@ from maxapi.types.updates.message_chat_created import MessageChatCreated
 from maxapi.types.updates.message_created import MessageCreated
 from maxapi.types.updates.message_edited import MessageEdited
 from maxapi.types.updates.message_removed import MessageRemoved
+from maxapi.types.updates.scheduled_message import (
+    ScheduledMessageCreated,
+    ScheduledMessageEdited,
+    ScheduledMessageFailed,
+    ScheduledMessageRemoved,
+)
 from maxapi.types.updates.user_added import UserAdded
 from maxapi.types.updates.user_removed import UserRemoved
 from maxapi.types.users import User
@@ -334,4 +341,50 @@ def fixture_bot_admin_permissions_changed(
         is_channel=True,
         is_admin=True,
         permissions=[ChatPermission.READ_ALL_MESSAGES, ChatPermission.WRITE],
+    )
+
+
+@pytest.fixture
+def scheduled_message_obj(message_obj):
+    return ScheduledMessage(
+        **message_obj.model_dump(), scheduled_at=1900000000000
+    )
+
+
+@pytest.fixture
+def fixture_scheduled_message_created(
+    scheduled_message_obj,
+) -> ScheduledMessageCreated:
+    return ScheduledMessageCreated(
+        timestamp=1000, message=scheduled_message_obj
+    )
+
+
+@pytest.fixture
+def fixture_scheduled_message_edited(
+    scheduled_message_obj,
+) -> ScheduledMessageEdited:
+    return ScheduledMessageEdited(
+        timestamp=1000, message=scheduled_message_obj
+    )
+
+
+@pytest.fixture
+def fixture_scheduled_message_removed(user_obj) -> ScheduledMessageRemoved:
+    return ScheduledMessageRemoved(
+        timestamp=1000,
+        chat_id=-123,
+        message_id="mid.test",
+        user_id=user_obj.user_id,
+    )
+
+
+@pytest.fixture
+def fixture_scheduled_message_failed(user_obj) -> ScheduledMessageFailed:
+    return ScheduledMessageFailed(
+        timestamp=1000,
+        chat_id=-123,
+        message_id="mid.test",
+        user_id=user_obj.user_id,
+        reason=1,
     )

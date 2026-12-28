@@ -20,9 +20,11 @@ from .methods.delete_chat import DeleteChat
 from .methods.delete_comment import DeleteComment
 from .methods.delete_message import DeleteMessage
 from .methods.delete_pin_message import DeletePinMessage
+from .methods.delete_scheduled_message import DeleteScheduledMessage
 from .methods.edit_chat import EditChat
 from .methods.edit_comment import EditComment
 from .methods.edit_message import EditMessage
+from .methods.edit_scheduled_message import EditScheduledMessage
 from .methods.get_chat_by_id import GetChatById
 from .methods.get_chat_by_link import GetChatByLink
 from .methods.get_chats import GetChats
@@ -35,6 +37,8 @@ from .methods.get_members_chat import GetMembersChat
 from .methods.get_message import GetMessage
 from .methods.get_messages import GetMessages
 from .methods.get_pinned_message import GetPinnedMessage
+from .methods.get_scheduled_message import GetScheduledMessage
+from .methods.get_scheduled_messages import GetScheduledMessages
 from .methods.get_subscriptions import GetSubscriptions
 from .methods.get_updates import GetUpdates
 from .methods.get_upload_url import GetUploadURL
@@ -46,6 +50,7 @@ from .methods.send_action import SendAction
 from .methods.send_callback import SendCallback
 from .methods.send_comment import SendComment
 from .methods.send_message import SendMessage
+from .methods.send_scheduled_message import SendScheduledMessage
 from .methods.set_commands import SetCommands
 from .methods.subscribe_webhook import SubscribeWebhook
 from .methods.unsubscribe_webhook import UnsubscribeWebhook
@@ -54,6 +59,7 @@ from .utils.message import process_input_media
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import datetime
+    from uuid import UUID
 
     from .dispatcher import Dispatcher
     from .enums.parse_mode import ParseMode, TextFormat
@@ -77,6 +83,10 @@ if TYPE_CHECKING:
     from .methods.types.pinned_message import PinnedMessage
     from .methods.types.removed_admin import RemovedAdmin
     from .methods.types.removed_member_chat import RemovedMemberChat
+    from .methods.types.scheduled_message import (
+        DeleteScheduledMessageResult,
+        SendScheduledMessageResult,
+    )
     from .methods.types.sended_action import SendedAction
     from .methods.types.sended_callback import SendedCallback
     from .methods.types.sended_comment import SendedComment
@@ -84,7 +94,7 @@ if TYPE_CHECKING:
     from .methods.types.setted_commands import SettedCommands
     from .methods.types.subscribed import Subscribed
     from .methods.types.unsubscribed import Unsubscribed
-    from .types.attachments import Attachments
+    from .types.attachments import AttachmentInput, Attachments
     from .types.attachments.attachment import Attachment
     from .types.attachments.image import PhotoAttachmentRequestPayload
     from .types.attachments.upload import AttachmentUpload
@@ -94,6 +104,7 @@ if TYPE_CHECKING:
     from .types.comment import CommentMessage, Comments
     from .types.input_media import InputMedia, InputMediaBuffer
     from .types.message import Message, Messages, NewMessageLink
+    from .types.scheduled_message import ScheduledMessage, ScheduledMessages
     from .types.updates.message_callback import MessageForCallback
     from .types.users import ChatAdmin, User
 
@@ -414,6 +425,102 @@ class Bot(BaseConnection):
                 disable_link_preview=disable_link_preview,
             ),
             sleep_after_input_media=sleep_after_input_media,
+        ).fetch()
+
+    async def send_scheduled_message(
+        self,
+        *,
+        scheduled_at: datetime | int,
+        chat_id: int | None = None,
+        user_id: int | None = None,
+        text: str | None = None,
+        attachments: Sequence[AttachmentInput] | None = None,
+        link: NewMessageLink | None = None,
+        format: TextFormat | None = None,
+        notify: bool | None = None,
+        disable_link_preview: bool | None = None,
+        idempotency_key: UUID | str | None = None,
+    ) -> SendScheduledMessageResult:
+        """Создать отложенное сообщение или пост.
+
+        Укажите chat_id или user_id и scheduled_at (datetime либо
+        Unix-время в миллисекундах). Для повторного вызова передайте
+        тот же idempotency_key (UUID v4). По умолчанию ключ новый.
+        """
+        return await SendScheduledMessage(
+            bot=self,
+            scheduled_at=scheduled_at,
+            chat_id=chat_id,
+            user_id=user_id,
+            text=text,
+            attachments=attachments,
+            link=link,
+            format=self.resolve_format(format),
+            notify=self._resolve_notify(notify=notify),
+            disable_link_preview=self._resolve_disable_link_preview(
+                disable_link_preview=disable_link_preview
+            ),
+            idempotency_key=idempotency_key,
+        ).fetch()
+
+    async def edit_scheduled_message(
+        self,
+        message_id: str,
+        *,
+        scheduled_at: datetime | int,
+        text: str | None = None,
+        attachments: Sequence[AttachmentInput] | None = None,
+        link: NewMessageLink | None = None,
+        format: TextFormat | None = None,
+        notify: bool | None = None,
+    ) -> ScheduledMessage:
+        """Изменить сообщение. При переносе времени меняется mid.
+
+        Передайте scheduled_at в миллисекундах или как datetime.
+        attachments=None сохраняет вложения, [] удаляет их.
+        """
+        return await EditScheduledMessage(
+            bot=self,
+            message_id=message_id,
+            scheduled_at=scheduled_at,
+            text=text,
+            attachments=attachments,
+            link=link,
+            format=self.resolve_format(format),
+            notify=self._resolve_notify(notify=notify),
+        ).fetch()
+
+    async def delete_scheduled_message(
+        self, message_id: str
+    ) -> DeleteScheduledMessageResult:
+        """Удалить сообщение до его отправки."""
+        return await DeleteScheduledMessage(
+            bot=self, message_id=message_id
+        ).fetch()
+
+    async def get_scheduled_message(self, message_id: str) -> ScheduledMessage:
+        """Получить одно отложенное сообщение по ID."""
+        return await GetScheduledMessage(
+            bot=self, message_id=message_id
+        ).fetch()
+
+    async def get_scheduled_messages(
+        self,
+        *,
+        chat_id: int | None = None,
+        message_ids: Sequence[str] | None = None,
+        before: datetime | int | None = None,
+        after: datetime | int | None = None,
+        count: int | None = None,
+    ) -> ScheduledMessages:
+        """Получить сообщения одного чата или до 50 сообщений по ID."""
+        return await GetScheduledMessages(
+            bot=self,
+            chat_id=chat_id,
+            message_ids=message_ids,
+            before=before,
+            after=after,
+            count=count,
         ).fetch()
 
     async def send_action(

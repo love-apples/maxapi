@@ -71,6 +71,7 @@ nav:
   - Фильтры: guides/filters.md
   - Клавиатуры: guides/keyboards.md
   - Webhook vs Polling: guides/webhook_vs_polling.md
+  - Отложенные сообщения: guides/scheduled_messages.md
   - Контекст и состояния: guides/context.md
   - Middleware: guides/middleware.md
   - Роутеры: guides/routers.md

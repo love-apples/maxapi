@@ -32,6 +32,7 @@ __all__ = [
     "Comments",
     "ContactAttachmentPayload",
     "ContactAttachmentRequestPayload",
+    "DeleteScheduledMessageResult",
     "DeletedComment",
     "DialogCleared",
     "DialogMuted",
@@ -68,6 +69,13 @@ __all__ = [
     "Recipient",
     "RequestContactButton",
     "RequestGeoLocationButton",
+    "ScheduledMessage",
+    "ScheduledMessageCreated",
+    "ScheduledMessageEdited",
+    "ScheduledMessageFailed",
+    "ScheduledMessageRemoved",
+    "ScheduledMessages",
+    "SendScheduledMessageResult",
     "SendedComment",
     "SendedMessage",
     "ShareAttachmentPayload",
@@ -127,6 +135,7 @@ from ..types.message import (
     NewMessageLink,
     Recipient,
 )
+from ..types.scheduled_message import ScheduledMessage, ScheduledMessages
 from ..types.subscription import Subscription
 from ..types.updates import UpdateUnion
 from ..types.updates.bot_added import BotAdded
@@ -149,6 +158,12 @@ from ..types.updates.message_chat_created import MessageChatCreated
 from ..types.updates.message_created import MessageCreated
 from ..types.updates.message_edited import MessageEdited
 from ..types.updates.message_removed import MessageRemoved
+from ..types.updates.scheduled_message import (
+    ScheduledMessageCreated,
+    ScheduledMessageEdited,
+    ScheduledMessageFailed,
+    ScheduledMessageRemoved,
+)
 from ..types.updates.user_added import UserAdded
 from ..types.updates.user_removed import UserRemoved
 from ..types.users import ChatAdmin, User
@@ -157,6 +172,10 @@ from .input_media import InputMedia, InputMediaBuffer
 if TYPE_CHECKING:
     from ..methods.types.deleted_comment import DeletedComment
     from ..methods.types.edited_comment import EditedComment
+    from ..methods.types.scheduled_message import (
+        DeleteScheduledMessageResult,
+        SendScheduledMessageResult,
+    )
     from ..methods.types.sended_comment import SendedComment
     from ..methods.types.sended_message import SendedMessage
 
@@ -164,6 +183,8 @@ if TYPE_CHECKING:
 # циклический импорт maxapi.types -> maxapi.methods.types во время
 # инициализации пакета.
 _LAZY_METHOD_TYPES = {
+    "DeleteScheduledMessageResult": "scheduled_message",
+    "SendScheduledMessageResult": "scheduled_message",
     "DeletedComment": "deleted_comment",
     "EditedComment": "edited_comment",
     "SendedComment": "sended_comment",
