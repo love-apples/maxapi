@@ -80,6 +80,18 @@ _in_handler: ContextVar[tuple[Dispatcher, asyncio.Task] | None] = ContextVar(
 """
 
 
+async def _error_context_data(context: BaseContext) -> dict[str, Any]:
+    """Сбой чтения данных FSM не должен скрывать исходную ошибку."""
+    try:
+        return await context.get_data()
+    except Exception as exc:
+        logger_dp.warning(
+            "Не удалось получить данные FSM при обработке ошибки (%s)",
+            type(exc).__name__,
+        )
+        return {}
+
+
 @functools.lru_cache(maxsize=1024)
 def _get_filter_kwarg_spec(filter_cls: Any) -> _FilterKwargSpec:
     """Возвращает имя event-аргумента и допустимые kwargs для фильтра."""
@@ -1270,7 +1282,7 @@ class Dispatcher(BotMixin):
         try:
             await handler_chain(event, data)
         except Exception as e:
-            mem_data = await memory_context.get_data()
+            mem_data = await _error_context_data(memory_context)
             raise HandlerException(
                 handler_title=handler.func_event.__name__,
                 router_id=router_id,
@@ -1736,7 +1748,9 @@ class Dispatcher(BotMixin):
             )
             return False
 
-    async def handle(self, event_object: UpdateUnion) -> None:
+    async def handle(
+        self, event_object: UpdateUnion, *, propagate_errors: bool = False
+    ) -> None:
         """
         Основной обработчик события. Применяет фильтры, middleware
         и вызывает нужный handler.
@@ -1749,6 +1763,9 @@ class Dispatcher(BotMixin):
 
         Args:
             event_object: Событие.
+            propagate_errors: Передавать вызывающему коду необработанные
+                исключения вместо их логирования. Обработчики errors
+                сохраняют приоритет. По умолчанию выключено.
         """
         process_info = "нет данных"
 
@@ -1770,11 +1787,14 @@ class Dispatcher(BotMixin):
             )
             async with self.event_isolation.lock(ids):
                 await self._handle_locked(
+                    propagate_errors=propagate_errors,
                     event_object=event_object,
                     ids=ids,
                     process_info=process_info,
                 )
         except Exception as e:
+            if propagate_errors:
+                raise
             logger_dp.exception(
                 "Ошибка при обработке события: %s | %r",
                 process_info,
@@ -1788,6 +1808,8 @@ class Dispatcher(BotMixin):
         event_object: UpdateUnion,
         ids: tuple[int | None, int | None],
         process_info: str,
+        *,
+        propagate_errors: bool,
     ) -> None:
         """
         Тело ``handle()``, выполняемое под блокировкой изоляции.
@@ -1796,6 +1818,7 @@ class Dispatcher(BotMixin):
             event_object: Событие.
             ids: Ключ ``(chat_id, user_id)``.
             process_info: Строка диагностики для логов.
+            propagate_errors: Пробрасывать необработанные ошибки.
         """
         router_id = None
         try:
@@ -1822,7 +1845,7 @@ class Dispatcher(BotMixin):
             except HandlerException:
                 raise
             except Exception as e:
-                mem_data = await memory_context.get_data()
+                mem_data = await _error_context_data(memory_context)
 
                 raise MiddlewareException(
                     middleware_title=self._get_middleware_title(global_chain),
@@ -1855,6 +1878,8 @@ class Dispatcher(BotMixin):
                 process_info=process_info,
             ):
                 return
+            if propagate_errors:
+                raise
             logger_dp.exception(
                 "Ошибка в обработчике: %s",
                 e,
@@ -1870,6 +1895,8 @@ class Dispatcher(BotMixin):
                 process_info=process_info,
             ):
                 return
+            if propagate_errors:
+                raise
             logger_dp.exception(
                 "Ошибка при обработке события: router_id: %s | %s | %r",
                 e.router_id,
