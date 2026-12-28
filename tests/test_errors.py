@@ -401,3 +401,59 @@ async def test_propagate_state_error(
     _setup(dispatcher, bot)
     with pytest.raises(RuntimeError, match="storage unavailable"):
         await dispatcher.handle(fixture_message_created, propagate_errors=True)
+
+
+@pytest.mark.parametrize("middleware", [False, True])
+async def test_failed_context_snapshot_preserves_cause(
+    dispatcher, bot, fixture_message_created, monkeypatch, middleware
+):
+    """Сбой диагностики не подменяет ошибку обработчика или middleware."""
+    from maxapi.context import MemoryContext
+
+    async def unavailable(self):
+        raise ConnectionError("storage unavailable")
+
+    monkeypatch.setattr(MemoryContext, "get_data", unavailable)
+    if middleware:
+        dispatcher.register_outer_middleware(FailingMiddleware())
+    else:
+
+        @dispatcher.message_created()
+        async def handler(event: MessageCreated):
+            raise ValueError("handler boom")
+
+    _setup(dispatcher, bot)
+    wrapper = MiddlewareException if middleware else HandlerException
+    with pytest.raises(wrapper) as caught:
+        await dispatcher.handle(fixture_message_created, propagate_errors=True)
+    assert caught.value.cause is caught.value.__cause__
+    assert isinstance(
+        caught.value.cause, RuntimeError if middleware else ValueError
+    )
+    assert caught.value.memory_context["data"] == {}
+
+
+async def test_failed_context_snapshot_keeps_error_handler(
+    dispatcher, bot, fixture_message_created, monkeypatch
+):
+    """Даже без снимка FSM диспетчер передаёт ошибку в errors."""
+    from maxapi.context import MemoryContext
+
+    async def unavailable(self):
+        raise ConnectionError("storage unavailable")
+
+    monkeypatch.setattr(MemoryContext, "get_data", unavailable)
+    seen = []
+    cause = ValueError("handler boom")
+
+    @dispatcher.message_created()
+    async def handler(event: MessageCreated):
+        raise cause
+
+    @dispatcher.errors(ValueError)
+    async def handle_error(event: ErrorEvent):
+        seen.append(event.exception)
+
+    _setup(dispatcher, bot)
+    await dispatcher.handle(fixture_message_created)
+    assert seen == [cause]

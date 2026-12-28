@@ -80,6 +80,18 @@ _in_handler: ContextVar[tuple[Dispatcher, asyncio.Task] | None] = ContextVar(
 """
 
 
+async def _error_context_data(context: BaseContext) -> dict[str, Any]:
+    """Сбой чтения данных FSM не должен скрывать исходную ошибку."""
+    try:
+        return await context.get_data()
+    except Exception as exc:
+        logger_dp.warning(
+            "Не удалось получить данные FSM при обработке ошибки (%s)",
+            type(exc).__name__,
+        )
+        return {}
+
+
 @functools.lru_cache(maxsize=1024)
 def _get_filter_kwarg_spec(filter_cls: Any) -> _FilterKwargSpec:
     """Возвращает имя event-аргумента и допустимые kwargs для фильтра."""
@@ -1270,7 +1282,7 @@ class Dispatcher(BotMixin):
         try:
             await handler_chain(event, data)
         except Exception as e:
-            mem_data = await memory_context.get_data()
+            mem_data = await _error_context_data(memory_context)
             raise HandlerException(
                 handler_title=handler.func_event.__name__,
                 router_id=router_id,
@@ -1833,7 +1845,7 @@ class Dispatcher(BotMixin):
             except HandlerException:
                 raise
             except Exception as e:
-                mem_data = await memory_context.get_data()
+                mem_data = await _error_context_data(memory_context)
 
                 raise MiddlewareException(
                     middleware_title=self._get_middleware_title(global_chain),
