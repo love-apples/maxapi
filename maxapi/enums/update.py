@@ -20,6 +20,10 @@ class UpdateType(StrEnum):
     MESSAGE_CALLBACK = auto()
     MESSAGE_CHAT_CREATED = auto()  # deprecated: 0.9.14
     MESSAGE_EDITED = auto()
+    SCHEDULED_MESSAGE_CREATED = auto()
+    SCHEDULED_MESSAGE_EDITED = auto()
+    SCHEDULED_MESSAGE_REMOVED = auto()
+    SCHEDULED_MESSAGE_FAILED = auto()
     MESSAGE_REMOVED = auto()
     USER_ADDED = auto()
     USER_REMOVED = auto()

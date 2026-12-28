@@ -26,6 +26,12 @@ from ..types.updates.message_callback import MessageCallback
 from ..types.updates.message_created import MessageCreated
 from ..types.updates.message_edited import MessageEdited
 from ..types.updates.message_removed import MessageRemoved
+from ..types.updates.scheduled_message import (
+    ScheduledMessageCreated,
+    ScheduledMessageEdited,
+    ScheduledMessageFailed,
+    ScheduledMessageRemoved,
+)
 from ..types.updates.user_added import UserAdded
 from ..types.updates.user_removed import UserRemoved
 from ..utils.runtime import bind_bot
@@ -56,7 +62,15 @@ def _extract_chat_id(event: UpdateUnion) -> int | None:
     chat_id = getattr(event, "chat_id", None)
 
     if chat_id is None and isinstance(
-        event, (MessageCreated, MessageEdited, CommentCreated, CommentEdited)
+        event,
+        (
+            MessageCreated,
+            MessageEdited,
+            CommentCreated,
+            CommentEdited,
+            ScheduledMessageCreated,
+            ScheduledMessageEdited,
+        ),
     ):
         chat_id = event.message.recipient.chat_id
 
@@ -108,7 +122,15 @@ def _resolve_from_user_from_payload(event: UpdateUnion) -> Any | None:
     """Определяет from_user без дополнительных API-запросов."""
 
     if isinstance(
-        event, (MessageCreated, MessageEdited, CommentCreated, CommentEdited)
+        event,
+        (
+            MessageCreated,
+            MessageEdited,
+            CommentCreated,
+            CommentEdited,
+            ScheduledMessageCreated,
+            ScheduledMessageEdited,
+        ),
     ):
         return getattr(event.message, "sender", None)
 
@@ -129,7 +151,10 @@ async def _resolve_from_user(event: UpdateUnion, bot: Bot) -> None:
         event.from_user = payload_from_user
         return
 
-    if isinstance(event, MessageRemoved):
+    if isinstance(
+        event,
+        (MessageRemoved, ScheduledMessageRemoved, ScheduledMessageFailed),
+    ):
         if event.chat and event.chat.type == ChatType.CHAT:
             try:
                 event.from_user = await bot.get_chat_member(
@@ -195,7 +220,8 @@ def _inject_bot(event: UpdateUnion, bot: Bot) -> None:
 
 
 async def _fetch_from_user_for_message_removed(
-    event: MessageRemoved, bot: Bot
+    event: MessageRemoved | ScheduledMessageRemoved | ScheduledMessageFailed,
+    bot: Bot,
 ) -> Any | None:
     """Разрешить from_user для MessageRemoved по требованию."""
 
@@ -239,7 +265,10 @@ def _build_from_user_value(event: UpdateUnion, bot: Bot) -> Any | None:
     if payload_from_user is not None:
         return payload_from_user
 
-    if isinstance(event, MessageRemoved):
+    if isinstance(
+        event,
+        (MessageRemoved, ScheduledMessageRemoved, ScheduledMessageFailed),
+    ):
         return FromUserRef(
             bot=bot,
             fetcher=lambda: _fetch_from_user_for_message_removed(event, bot),

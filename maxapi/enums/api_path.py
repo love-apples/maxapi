@@ -14,6 +14,7 @@ class ApiPath(StrEnum):
     ME = "/me"
     COMMANDS = "/commands"
     CHATS = "/chats"
+    SCHEDULED_MESSAGES = "/scheduled-messages"
     MESSAGES = "/messages"
     COMMENTS = "/comments"
     UPDATES = "/updates"

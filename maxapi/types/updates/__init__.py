@@ -21,6 +21,12 @@ from ...types.updates.message_chat_created import MessageChatCreated
 from ...types.updates.message_created import MessageCreated
 from ...types.updates.message_edited import MessageEdited
 from ...types.updates.message_removed import MessageRemoved
+from ...types.updates.scheduled_message import (
+    ScheduledMessageCreated,
+    ScheduledMessageEdited,
+    ScheduledMessageFailed,
+    ScheduledMessageRemoved,
+)
 from ...types.updates.user_added import UserAdded
 from ...types.updates.user_removed import UserRemoved
 from .dialog_removed import DialogRemoved
@@ -72,6 +78,10 @@ UpdateUnion = Annotated[
     | MessageCreated
     | MessageEdited
     | MessageRemoved
+    | ScheduledMessageCreated
+    | ScheduledMessageEdited
+    | ScheduledMessageRemoved
+    | ScheduledMessageFailed
     | UserAdded
     | UserRemoved,
     Field(discriminator="update_type"),

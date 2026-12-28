@@ -46,6 +46,10 @@ pytest_plugins = ["tests.fixtures.updates"]
 _FIXTURE_NAME_BY_UPDATE: dict[UpdateType, str] = {
     UpdateType.MESSAGE_CREATED: "fixture_message_created",
     UpdateType.MESSAGE_EDITED: "fixture_message_edited",
+    UpdateType.SCHEDULED_MESSAGE_CREATED: "fixture_scheduled_message_created",
+    UpdateType.SCHEDULED_MESSAGE_EDITED: "fixture_scheduled_message_edited",
+    UpdateType.SCHEDULED_MESSAGE_REMOVED: "fixture_scheduled_message_removed",
+    UpdateType.SCHEDULED_MESSAGE_FAILED: "fixture_scheduled_message_failed",
     UpdateType.MESSAGE_REMOVED: "fixture_message_removed",
     UpdateType.MESSAGE_CALLBACK: "fixture_message_callback",
     UpdateType.MESSAGE_CHAT_CREATED: "fixture_message_chat_created",
