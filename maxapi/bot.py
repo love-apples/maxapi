@@ -1452,7 +1452,7 @@ class Bot(BaseConnection):
         https://dev.max.ru/docs-api/methods/POST/subscriptions
 
         Args:
-            url: URL HTTP(S)-эндпойнта вашего бота.
+            url: HTTPS-адрес вебхука без указания порта.
             update_types: Список типов обновлений.
             secret: Секрет для Webhook (5-256 символов).
 
