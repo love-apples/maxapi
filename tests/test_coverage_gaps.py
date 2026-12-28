@@ -176,15 +176,52 @@ class TestDispatcherReadyIdempotency:
 # ===========================================================================
 
 
-class TestSubscribeWebhookHttpWarning:
-    """SubscribeWebhook warns when URL is plain http://."""
+class TestSubscribeWebhookValidation:
+    """Проверка параметров подписки до отправки запроса."""
 
-    def test_http_url_raises_user_warning(self, bot):
-        """Constructing SubscribeWebhook with http:// URL emits a warning."""
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://example.org/hook",
+            "https:///hook",
+            "/hook",
+            "https://example.org:8443/hook",
+            "https://example.org:443/hook",
+        ],
+    )
+    def test_invalid_endpoint(self, bot, url):
         from maxapi.methods.subscribe_webhook import SubscribeWebhook
 
-        with pytest.warns(UserWarning, match="HTTPS"):
-            SubscribeWebhook(bot=bot, url="http://example.com/hook")
+        with pytest.raises(ValueError, match="вебхука"):
+            SubscribeWebhook(bot=bot, url=url)
+
+    @pytest.mark.parametrize(
+        "secret",
+        [
+            "",
+            "abcd",
+            "a" * 257,
+            "bad space",
+            "abcde\n",
+            "абвгд",
+        ],
+    )
+    def test_invalid_secret(self, bot, secret):
+        from maxapi.methods.subscribe_webhook import SubscribeWebhook
+
+        with pytest.raises(ValueError, match="secret"):
+            SubscribeWebhook(bot, "https://example.org/hook", secret=secret)
+
+    @pytest.mark.parametrize("secret", ["aB0_-", "a" * 256, None])
+    def test_valid_secret(self, bot, secret):
+        from maxapi.methods.subscribe_webhook import SubscribeWebhook
+
+        assert (
+            SubscribeWebhook(
+                bot, "https://example.org/hook", secret=secret
+            ).secret
+            == secret
+        )
 
     def test_https_url_does_not_warn(self, bot):
         """Constructing SubscribeWebhook with https:// URL is silent."""

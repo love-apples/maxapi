@@ -1,5 +1,6 @@
-import warnings
+import re
 from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import urlsplit
 
 from ..connection.base import BaseConnection
 from ..enums.api_path import ApiPath
@@ -24,10 +25,10 @@ class SubscribeWebhook(BaseConnection):
 
     Attributes:
         bot: Экземпляр бота для выполнения запроса.
-        url: HTTPS-эндпойнт вашего бота на порту 443.
+        url: Публичный HTTPS-адрес вебхука без указания порта.
         update_types: Список типов обновлений,
             которые ваш бот хочет получать. Для полного списка типов
-            см. объект
+            см. объект Update.
         secret: От 5 до 256 символов. Секрет, который
             должен быть отправлен в заголовке X-Max-Bot-Api-Secret в
             каждом запросе Webhook. Разрешены символы A-Z, a-z, 0-9,
@@ -42,16 +43,22 @@ class SubscribeWebhook(BaseConnection):
         update_types: list[UpdateType] | None = None,
         secret: str | None = None,
     ):
-        if secret is not None and not (5 <= len(secret) <= 256):
+        if secret is not None and not re.fullmatch(
+            r"[a-zA-Z0-9_-]{5,256}", secret
+        ):
             raise ValueError(
-                "secret не должен быть меньше 5 или больше 256 символов"
+                "secret должен содержать от 5 до 256 символов "
+                "из набора A-Z, a-z, 0-9, _ и -"
             )
 
-        if url.startswith("http://"):
-            warnings.warn(
-                "URL вебхука не использует HTTPS. "
-                "Обновления будут передаваться по незашифрованному каналу.",
-                stacklevel=2,
+        endpoint = urlsplit(url)
+        if endpoint.scheme != "https" or not endpoint.hostname:
+            raise ValueError(
+                "Для вебхука требуется HTTPS-адрес с именем хоста"
+            )
+        if endpoint.port is not None:
+            raise ValueError(
+                "В URL вебхука не указывайте порт (MAX использует 443)"
             )
 
         super().__init__()

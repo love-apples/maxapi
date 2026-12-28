@@ -318,3 +318,27 @@ def test_channel_chat_type_in_fixture(fixture_comment_created):
     assert (
         fixture_comment_created.message.recipient.chat_type == ChatType.CHANNEL
     )
+
+
+@pytest.mark.parametrize("auto_requests", [True, False])
+@pytest.mark.parametrize("extra", [{}, {"user_id": None}])
+async def test_removed_without_user(bot, auto_requests, extra):
+    """Комментарий от имени канала не требует запроса участника."""
+    bot.auto_requests = auto_requests
+    bot.get_chat_by_id = AsyncMock(return_value=MagicMock())
+    bot.get_chat_member = AsyncMock()
+    event = UpdateUnionAdapter.validate_python(
+        {
+            "update_type": "comment_removed",
+            "timestamp": 1,
+            "message_id": COMMENT_ID,
+            "post_id": POST_ID,
+            "chat_id": CHANNEL_ID,
+            **extra,
+        }
+    )
+    result = await enrich_event(event, bot)
+    assert isinstance(result, CommentRemoved)
+    assert result.get_ids() == (CHANNEL_ID, None)
+    assert result.from_user is None
+    bot.get_chat_member.assert_not_called()

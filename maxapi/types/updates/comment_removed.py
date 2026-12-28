@@ -14,14 +14,14 @@ class CommentRemoved(BaseUpdate):
     Attributes:
         message_id: Идентификатор удалённого комментария.
         chat_id: Идентификатор канала, в котором удалён комментарий.
-        user_id: Идентификатор пользователя, удалившего комментарий.
+        user_id: Может отсутствовать у комментария от имени канала.
         post_id: Идентификатор поста (mid), к которому относился
             комментарий.
     """
 
     message_id: str
     chat_id: int
-    user_id: int
+    user_id: int | None = None
     post_id: str
     update_type: Literal[UpdateType.COMMENT_REMOVED] = (
         UpdateType.COMMENT_REMOVED

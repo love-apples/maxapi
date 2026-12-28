@@ -151,6 +151,8 @@ async def _resolve_from_user(event: UpdateUnion, bot: Bot) -> None:
             event.from_user = event.chat
 
     elif isinstance(event, (CommentRemoved, BotAdminPermissionsChanged)):
+        if event.user_id is None:
+            return
         try:
             event.from_user = await bot.get_chat_member(
                 chat_id=event.chat_id, user_id=event.user_id
@@ -249,15 +251,18 @@ def _build_from_user_value(event: UpdateUnion, bot: Bot) -> Any | None:
         )
 
     if isinstance(event, (CommentRemoved, BotAdminPermissionsChanged)):
+        user_id = event.user_id
+        if user_id is None:
+            return None
         return FromUserRef(
             bot=bot,
             fetcher=lambda: bot.get_chat_member(
                 chat_id=event.chat_id,
-                user_id=event.user_id,
+                user_id=user_id,
             ),
             setter=lambda value: setattr(event, "from_user", value),
             chat_id=event.chat_id,
-            user_id=event.user_id,
+            user_id=user_id,
         )
 
     if isinstance(event, UserRemoved) and event.admin_id:
